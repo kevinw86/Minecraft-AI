@@ -1,6 +1,8 @@
 
 const mineflayer = require('mineflayer')
+
 const registerMovement = require('./minecraft/movement')
+const registerActions = require('./minecraft/actions')
 
 // Create Minecraft bot
 const bot = mineflayer.createBot({
@@ -11,17 +13,19 @@ const bot = mineflayer.createBot({
     version: '1.21.11'
 })
 
-// Register movement system
+// Register bot systems
 registerMovement(bot)
+registerActions(bot)
 
 // When bot joins
 bot.once('spawn', () => {
     console.log('==========================')
     console.log('AI BOT CONNECTED!')
     console.log('Username:', bot.username)
+    console.log('Minecraft Version: 1.21.11')
     console.log('==========================')
 
-    bot.chat('Hello! I am your AI bot.')
+    bot.chat('I am ready! Give me a task.')
 })
 
 // Display Minecraft chat
