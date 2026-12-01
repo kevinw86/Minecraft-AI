@@ -1,11 +1,14 @@
 
 require('dotenv').config()
 
+const readline = require('readline')
+
 const mineflayer = require('mineflayer')
 
-const registerMovement = require('./minecraft/movement')
-const registerActions = require('./minecraft/actions')
-const registerBrain = require('./ai/brain')
+const registerMovement = require('./Minecraft/movement')
+const registerActions = require('./Minecraft/actions')
+const registerBrain = require('./AI/brain')
+const startTerminal = require('./terminal')
 
 // Check that the Groq API key exists.
 if (!process.env.GROQ_API_KEY) {
@@ -13,49 +16,109 @@ if (!process.env.GROQ_API_KEY) {
     process.exit(1)
 }
 
-// Create Minecraft bot.
-const bot = mineflayer.createBot({
-    host: '127.0.0.1',
-    port: 25565,
-    username: 'AIBot',
-    auth: 'offline',
-    version: '1.21.11'
+const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout
 })
 
-// Register bot systems.
-registerMovement(bot)
+function showMenu() {
+    console.log('=================================')
+    console.log('       MINECRAFT AI BOT')
+    console.log('=================================')
+    console.log()
+    console.log('Select communication mode:')
+    console.log()
+    console.log('[1] Minecraft Chat Mode')
+    console.log('[2] Terminal Mode')
+    console.log()
+}
 
-const actions = registerActions(bot)
-registerBrain(bot, actions)
+function askChoice() {
+    return new Promise(resolve => {
+        rl.question('Enter your choice: ', choice => {
+            resolve(choice.trim())
+        })
+    })
+}
 
-// When bot joins.
-bot.once('spawn', () => {
-    console.log('==========================')
-    console.log('AI BOT CONNECTED!')
-    console.log('Username:', bot.username)
-    console.log('Minecraft Version: 1.21.11')
-    console.log('AI: Groq GPT-OSS 20B')
-    console.log('==========================')
+async function main() {
+    showMenu()
 
-    bot.chat('My AI brain is online! Give me a task.')
-})
+    const choice = await askChoice()
+    rl.close()
 
-// Display Minecraft chat.
-bot.on('messagestr', message => {
-    console.log('[Minecraft]', message)
-})
+    let mode = 'chat'
 
-// Handle errors.
-bot.on('error', error => {
-    console.log('[ERROR]', error)
-})
+    if (choice === '2') {
+        mode = 'terminal'
+        console.log('[INFO] Terminal Mode selected.')
+    } else if (choice === '1') {
+        console.log('[INFO] Minecraft Chat Mode selected.')
+    } else {
+        console.log('[INFO] Invalid choice. Defaulting to Minecraft Chat Mode.')
+    }
 
-// Handle disconnection.
-bot.on('end', () => {
-    console.log('[DISCONNECTED] Bot disconnected.')
-})
+    console.log('[INFO] Connecting to Minecraft...')
 
-// Handle kicks.
-bot.on('kicked', reason => {
-    console.log('[KICKED]', reason)
-})
+    const bot = mineflayer.createBot({
+        host: '127.0.0.1',
+        port: 25565,
+        username: 'Lebron',
+        auth: 'offline',
+        version: '1.21.11'
+    })
+
+    // Routes text to the right place based on the selected mode.
+    // Chat Mode:   sent to Minecraft chat.
+    // Terminal Mode: printed to the terminal.
+    const output = text => {
+        if (mode === 'terminal') {
+            console.log(text)
+        } else {
+            bot.chat(text)
+        }
+    }
+
+    const actions = registerActions(bot, { output })
+    const movement = registerMovement(bot, { output })
+    const brain = registerBrain(bot, actions, { output })
+
+    // When bot joins.
+    bot.once('spawn', () => {
+        console.log('==========================')
+        console.log('AI BOT CONNECTED!')
+        console.log('Username:', bot.username)
+        console.log('Minecraft Version: 1.21.11')
+        console.log('AI: Groq GPT-OSS 20B')
+        console.log('==========================')
+
+        if (mode === 'chat') {
+            output('My AI brain is online! Give me a task.')
+        } else {
+            console.log('You can now type commands.')
+            startTerminal(bot, movement, brain, output)
+        }
+    })
+
+    // Display Minecraft chat.
+    bot.on('messagestr', message => {
+        console.log('[Minecraft]', message)
+    })
+
+    // Handle errors.
+    bot.on('error', error => {
+        console.log('[ERROR]', error)
+    })
+
+    // Handle disconnection.
+    bot.on('end', () => {
+        console.log('[DISCONNECTED] Bot disconnected.')
+    })
+
+    // Handle kicks.
+    bot.on('kicked', reason => {
+        console.log('[KICKED]', reason)
+    })
+}
+
+main()

@@ -4,7 +4,9 @@ const { GoalFollow, GoalGetToBlock, GoalNear } = goals
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
-function registerActions(bot) {
+function registerActions(bot, { output } = {}) {
+    const send = output || (text => bot.chat(text))
+
     let busy = false
 
     async function runAction(name, action) {
@@ -50,7 +52,7 @@ function registerActions(bot) {
 
         const target = player.entity
 
-        bot.chat(`I am coming to you, ${username}.`)
+        send(`I am coming to you, ${username}.`)
 
         await bot.pathfinder.goto(
             new GoalNear(
@@ -85,7 +87,7 @@ function registerActions(bot) {
 
             if (axe) await bot.equip(axe, 'hand')
 
-            bot.chat('I am looking for trees!')
+            send('I am looking for trees!')
 
             for (let i = 0; i < amount; i++) {
                 const block = bot.findBlock({
@@ -137,7 +139,7 @@ function registerActions(bot) {
 
             if (sword) await bot.equip(sword, 'hand')
 
-            bot.chat(`I found a ${target.name}. Hunting now!`)
+            send(`I found a ${target.name}. Hunting now!`)
             bot.pathfinder.setGoal(new GoalFollow(target, 2), true)
 
             let attempts = 0

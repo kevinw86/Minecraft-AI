@@ -3,7 +3,8 @@ const { pathfinder, Movements, goals } = require('mineflayer-pathfinder')
 
 const { GoalFollow } = goals
 
-function registerMovement(bot) {
+function registerMovement(bot, { output } = {}) {
+    const send = output || (text => bot.chat(text))
 
     // Enable Pathfinder
     bot.loadPlugin(pathfinder)
@@ -17,21 +18,16 @@ function registerMovement(bot) {
         console.log('[MOVEMENT] Pathfinder enabled!')
     })
 
-    // Listen for Minecraft chat commands
-    bot.on('chat', (username, message) => {
-
-        // Ignore messages from the bot itself
-        if (username === bot.username) return
-
-        const command = message.trim().toLowerCase()
+    function handleCommand(command, username) {
+        const cmd = command.trim().toLowerCase()
 
         // FOLLOW COMMAND
-        if (command === 'follow me') {
+        if (cmd === 'follow me') {
 
             const player = bot.players[username]
 
             if (!player || !player.entity) {
-                bot.chat("I can't see you!")
+                send("I can't see you!")
                 return
             }
 
@@ -40,21 +36,32 @@ function registerMovement(bot) {
                 true
             )
 
-            bot.chat(`Okay ${username}, I'll follow you!`)
+            send(`Okay ${username}, I'll follow you!`)
 
             console.log(`[MOVEMENT] Following ${username}`)
         }
 
         // STOP COMMAND
-        else if (command === 'stop') {
+        else if (cmd === 'stop') {
 
             bot.pathfinder.setGoal(null)
 
-            bot.chat('Okay, I will stop.')
+            send('Okay, I will stop.')
 
             console.log('[MOVEMENT] Stopped following.')
         }
+    }
+
+    // Listen for Minecraft chat commands
+    bot.on('chat', (username, message) => {
+
+        // Ignore messages from the bot itself
+        if (username === bot.username) return
+
+        handleCommand(message.trim(), username)
     })
+
+    return { handleCommand }
 }
 
 module.exports = registerMovement

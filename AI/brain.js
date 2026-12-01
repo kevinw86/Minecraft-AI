@@ -1,7 +1,7 @@
 
 const Groq = require('groq-sdk')
 
-function registerBrain(bot, actions) {
+function registerBrain(bot, actions, { output } = {}) {
     const groq = new Groq({
         apiKey: process.env.GROQ_API_KEY
     })
@@ -116,7 +116,7 @@ Rules:
             `[AI] Step ${index + 1}/${total}: ${step.action}`
         )
 
-        bot.chat(`Step ${index + 1}/${total}: ${step.action}`)
+        output(`Step ${index + 1}/${total}: ${step.action}`)
 
         switch (step.action) {
             case 'collect_wood': {
@@ -150,7 +150,7 @@ Rules:
                 const inventory = actions.getInventory()
 
                 if (inventory.length === 0) {
-                    bot.chat('My inventory is empty.')
+                    output('My inventory is empty.')
                     return 'Inventory is empty.'
                 }
 
@@ -158,7 +158,7 @@ Rules:
                     .map(item => `${item.name}: ${item.amount}`)
                     .join(' | ')
 
-                bot.chat(`Inventory: ${inventoryText}`)
+                output(`Inventory: ${inventoryText}`)
 
                 // Store the report so the AI can understand
                 // follow-up commands such as "drop that".
@@ -193,29 +193,27 @@ Rules:
         }
     }
 
-    bot.on('chat', async (username, message) => {
-        if (username === bot.username) return
-
-        const command = message.trim()
+    async function handleCommand(command, username) {
+        const cmd = command.trim()
 
         // Movement commands are handled by movement.js.
         if (
-            ['follow me', 'stop'].includes(command.toLowerCase())
+            ['follow me', 'stop'].includes(cmd.toLowerCase())
         ) {
             return
         }
 
         if (thinking) {
-            bot.chat('I am already working on a task. Please wait!')
+            output('I am already working on a task. Please wait!')
             return
         }
 
         thinking = true
 
         try {
-            console.log(`[AI] Understanding: ${command}`)
+            console.log(`[AI] Understanding: ${cmd}`)
 
-            const plan = await createPlan(command)
+            const plan = await createPlan(cmd)
 
             if (
                 !Array.isArray(plan.steps) ||
@@ -228,11 +226,11 @@ Rules:
 
             conversationHistory.push({
                 role: 'user',
-                content: command
+                content: cmd
             })
 
             if (plan.reply) {
-                bot.chat(plan.reply.slice(0, 200))
+                output(plan.reply.slice(0, 200))
             }
 
             if (plan.steps.length === 0) {
@@ -258,16 +256,15 @@ Rules:
                 if (result) {
                     lastResult = String(result)
 
-                    // Inventory details are already displayed line by line.
                     if (
                         plan.steps[i].action !== 'inventory'
                     ) {
-                        bot.chat(lastResult.slice(0, 200))
+                        output(lastResult.slice(0, 200))
                     }
                 }
             }
 
-            bot.chat('Task finished!')
+            output('Task finished!')
 
             conversationHistory.push({
                 role: 'assistant',
@@ -281,13 +278,23 @@ Rules:
 
         } catch (error) {
             console.log('[AI ERROR]', error)
-            bot.chat('I had a problem completing your request.')
+            output('I had a problem completing your request.')
         } finally {
             thinking = false
         }
+    }
+
+    bot.on('chat', async (username, message) => {
+        if (username === bot.username) return
+
+        const command = message.trim()
+
+        await handleCommand(command, username)
     })
 
     console.log('[AI] Inventory and delivery system registered!')
+
+    return { handleCommand }
 }
 
 module.exports = registerBrain
